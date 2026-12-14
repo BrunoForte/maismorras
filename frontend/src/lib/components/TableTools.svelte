@@ -33,6 +33,7 @@
 	let rolling = $state(false);
 	let diceQuantity = $state('1');
 	let activeTokenId = $state<string | null>(null);
+	let selectedTokenId = $state<string | null>(null);
 	let rollingInitiative = $state(false);
 	let sceneSocket: SceneSocket | null = null;
 	let combatants = $derived([...$personagens].sort((a, b) => b.iniciativa - a.iniciativa));
@@ -202,6 +203,10 @@
 			console.error('Falha ao salvar iniciativa:', error);
 		}
 	}
+	function selectForMovement(tokenId: string) {
+		selectedTokenId = tokenId;
+		window.dispatchEvent(new CustomEvent('maismorras:select-map-token', { detail: tokenId }));
+	}
 	function setRulerMode(mode: RulerMode) {
 		rulerMode.set(mode);
 	}
@@ -242,13 +247,18 @@
 		const mapToolStateHandler = (event: Event) => {
 			activeMapTool = (event as CustomEvent<'layers' | 'areas' | 'barriers' | null>).detail;
 		};
+		const selectedTokenHandler = (event: Event) => {
+			selectedTokenId = (event as CustomEvent<string | null>).detail;
+		};
 		window.addEventListener('maismorras:close-table-tools', closeHandler);
 		window.addEventListener('maismorras:map-signal-state', pingStateHandler);
 		window.addEventListener('maismorras:map-tool-state', mapToolStateHandler);
+		window.addEventListener('maismorras:map-token-selection-changed', selectedTokenHandler);
 		return () => {
 			window.removeEventListener('maismorras:close-table-tools', closeHandler);
 			window.removeEventListener('maismorras:map-signal-state', pingStateHandler);
 			window.removeEventListener('maismorras:map-tool-state', mapToolStateHandler);
+			window.removeEventListener('maismorras:map-token-selection-changed', selectedTokenHandler);
 		};
 	});
 </script>
@@ -414,12 +424,20 @@
 					{$appLocale === 'en' ? 'No tokens in this scene.' : 'Nenhum token nesta cena.'}
 				</p>{:else}{#each combatants as token (token.id)}<article
 						class:turn={token.persistedId === activeTokenId}
+						class:movement-selected={token.persistedId === selectedTokenId}
 					>
-						<i style={`background:#${token.cor.toString(16).padStart(6, '0')}`}></i><strong
-							>{token.nome}</strong
-						>{#if isGM}<button
-								class="turn-select"
-								onclick={() => void selectTurn(token.persistedId)}
+						<i style={`background:#${token.cor.toString(16).padStart(6, '0')}`}></i>
+						{#if token.persistedId && (isGM || token.isOwned)}<button
+								class="movement-select"
+								class:selected={token.persistedId === selectedTokenId}
+								aria-pressed={token.persistedId === selectedTokenId}
+								aria-label={$appLocale === 'en'
+									? `Select ${token.nome} to move`
+									: `Selecionar ${token.nome} para movimentar`}
+								title={$appLocale === 'en' ? 'Select to move' : 'Selecionar para movimentar'}
+								onclick={() => selectForMovement(token.persistedId!)}>{token.nome}</button
+							>{:else}<strong>{token.nome}</strong>{/if}
+						{#if isGM}<button class="turn-select" onclick={() => void selectTurn(token.persistedId)}
 								>{token.persistedId === activeTokenId ? 'Ativo' : 'Ativar'}</button
 							><input
 								type="number"
@@ -583,6 +601,37 @@
 	.initiative-popover article.turn {
 		border-left: 2px solid #e0b86f;
 		background: rgba(115, 71, 34, 0.25);
+	}
+	.initiative-popover article.movement-selected {
+		outline: 1px solid rgba(110, 190, 210, 0.65);
+		outline-offset: -1px;
+	}
+	.movement-select {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		padding: 0.1rem 0.15rem;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		color: #e8ddd0;
+		background: transparent;
+		font:
+			600 0.84rem Georgia,
+			serif;
+		text-align: left;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.movement-select:hover,
+	.movement-select.selected {
+		border-color: #6ebed2;
+		color: #c9f4ff;
+		background: rgba(48, 112, 126, 0.25);
+	}
+	.movement-select:focus-visible {
+		outline: 2px solid #c9f4ff;
+		outline-offset: 2px;
 	}
 	.turn-select {
 		border: 1px solid #765d3d;

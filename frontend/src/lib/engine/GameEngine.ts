@@ -28,6 +28,7 @@ export class GameEngine {
 	private drawingWall = false;
 	private wallStart: { x: number; y: number } | null = null;
 	private pings = new Set<Graphics>();
+	private selectedTokenId: number | null = null;
 
 	constructor(
 		private readonly onTokenClick?: (tokenId: number) => void,
@@ -88,6 +89,7 @@ export class GameEngine {
 							this.onTokenImageLoadError
 						);
 						this.tokens.set(p.id, novoToken);
+						novoToken.setSelected(p.id === this.selectedTokenId);
 
 						// Atenção aqui: Agora adicionamos o containerPrincipal, não o graphics!
 						this.camera.mundo.addChild(novoToken.containerPrincipal);
@@ -158,6 +160,11 @@ export class GameEngine {
 	resize(width: number, height: number) {
 		if (this.destroyed || !this.appInitialized) return;
 		this.app.renderer.resize(Math.max(width, 320), Math.max(height, 320));
+	}
+
+	setSelectedToken(tokenId: number | null) {
+		this.selectedTokenId = tokenId;
+		this.tokens.forEach((token, id) => token.setSelected(id === tokenId));
 	}
 
 	setMapSize(widthCells: number, heightCells: number, gridSize = this.tamanhoGrid) {
