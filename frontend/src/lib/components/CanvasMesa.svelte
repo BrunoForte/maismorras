@@ -122,6 +122,15 @@
 	$effect(() => {
 		oninspectorvisibilitychange(Boolean(personagemSelecionado));
 	});
+	$effect(() => {
+		motor?.setSelectedToken(tokenSelecionadoId);
+		if (typeof window !== 'undefined')
+			window.dispatchEvent(
+				new CustomEvent('maismorras:map-token-selection-changed', {
+					detail: personagemSelecionado?.persistedId ?? null
+				})
+			);
+	});
 	let characterCompendiumEntries = $state<CompendiumEntry[]>([]);
 	let characterCompendiumContext = '';
 	let atoresNPC = $state<NPC[]>([]);
@@ -855,9 +864,15 @@
 			openMapTool = null;
 			window.dispatchEvent(new CustomEvent('maismorras:map-tool-state', { detail: null }));
 		};
+		const selectMapTokenHandler = (event: Event) => {
+			const persistedId = (event as CustomEvent<string>).detail;
+			const token = $personagens.find((item) => item.persistedId === persistedId);
+			if (token) tokenSelecionadoId = token.id;
+		};
 		window.addEventListener('maismorras:map-tool', mapToolHandler);
 		window.addEventListener('maismorras:toggle-map-signal', signalHandler);
 		window.addEventListener('maismorras:close-map-tools', closeHandler);
+		window.addEventListener('maismorras:select-map-token', selectMapTokenHandler);
 		let disposed = false;
 		const currentMotor = new GameEngine(
 			(tokenId) => (tokenSelecionadoId = tokenId),
@@ -944,6 +959,7 @@
 			window.removeEventListener('maismorras:map-tool', mapToolHandler);
 			window.removeEventListener('maismorras:toggle-map-signal', signalHandler);
 			window.removeEventListener('maismorras:close-map-tools', closeHandler);
+			window.removeEventListener('maismorras:select-map-token', selectMapTokenHandler);
 			realtimeLifecycle.cleanup();
 			unsubscribe();
 			observer.disconnect();

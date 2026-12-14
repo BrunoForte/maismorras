@@ -20,6 +20,8 @@ export class Token {
 
 	private fotoLoadSeq = 0;
 	private texturaFoto: Texture | null = null;
+	private outlineSelecionado: Graphics;
+	private selecionado = false;
 
 	constructor(
 		public id: number,
@@ -38,6 +40,8 @@ export class Token {
 		// Elemento gráfico para borda/fundo
 		this.circuloFundo = new Graphics();
 		this.containerPrincipal.addChild(this.circuloFundo);
+		this.outlineSelecionado = new Graphics();
+		this.containerPrincipal.addChild(this.outlineSelecionado);
 
 		// A coordenada só aparece em hover: oferece orientação sem poluir a mesa.
 		this.textoCoordenada = new Text({
@@ -99,6 +103,8 @@ export class Token {
 			// ao topo para ele continuar legível durante o hover.
 			this.containerPrincipal.removeChild(this.textoCoordenada);
 			this.containerPrincipal.addChild(this.textoCoordenada);
+			this.containerPrincipal.removeChild(this.outlineSelecionado);
+			this.containerPrincipal.addChild(this.outlineSelecionado);
 
 			this.desenharToken();
 		} catch {
@@ -137,6 +143,7 @@ export class Token {
 			this.circuloFundo.circle(centro, centro, raio + 5);
 			this.circuloFundo.stroke({ width: 3, color: statusColor, alpha: 0.95 });
 		}
+		this.desenharOutlineSelecionado();
 		this.atualizarCoordenada();
 
 		// 2. Redesenha o corte da máscara circular. Informações como HP e condições
@@ -163,6 +170,25 @@ export class Token {
 			this.spriteFoto.x = centro + (this.dados.fotoOffsetX || 0);
 			this.spriteFoto.y = centro + (this.dados.fotoOffsetY || 0);
 		}
+	}
+
+	public setSelected(selecionado: boolean) {
+		if (this.selecionado === selecionado) return;
+		this.selecionado = selecionado;
+		this.desenharOutlineSelecionado();
+	}
+
+	private desenharOutlineSelecionado() {
+		this.outlineSelecionado.clear();
+		if (!this.selecionado) return;
+		const centro = (this.tamanhoGrid * (this.dados.tamanho || 1)) / 2;
+		const raio = centro - 4;
+		this.outlineSelecionado
+			.circle(centro, centro, raio + 8)
+			.stroke({ width: 4, color: 0xf0cb85, alpha: 1 });
+		this.outlineSelecionado
+			.circle(centro, centro, raio + 12)
+			.stroke({ width: 1, color: 0xffffff, alpha: 0.9 });
 	}
 
 	private corDaCondicao(status: string) {
